@@ -181,6 +181,24 @@ The dE/dx branches have the names of stage1's per-track `trk_dEdx_*` branches, w
 
 For stage1 run with its default reconstruction options, every branch with a stage1 counterpart equals it event by event: the Kₛ and the daughters' `origIdx`, `q`, `p`, `nTPC` and `isChargedHad` the `v0n_*` entries at `v0n_pdg == 310 && v0n_tight == 1`, the dE/dx values (pulls included) and the truth values the `trk_*` branches at the daughters' `origIdx`. The daughter angles and the link branches have no stage1 counterpart.
 
+### D* kaon list example (`Dstar_example.py`, `Dstar_kaon_list.py`)
+
+A kaon sample selected without dE/dx, for dE/dx studies: the kaons of D*⁺ → D⁰π⁺, D⁰ → K⁻π⁺ (and charge conjugates), with momentum above 1 GeV. Two steps:
+
+- [`Dstar_example.py`](Dstar_example.py) runs stage1's D* finder (section "The D*→D⁰π finder" below) with stage1's event selection and reconstruction, and writes all its candidates: per D* its masses (`ds_m_kpi`, `ds_dm` = m(Kππ_slow) − m(Kπ)), momentum, D⁰ vertex, right/wrong sign and the finder's flags; per leg (`ds_K`, `ds_pi`, `ds_pis`) its kinematics, hit counts, TPC-wire dE/dx with ALPHA's hypotheses and, on MC, its truth. Options as for `Kspipi_example.py`; the input needs ALPHA's wire dE/dx collection `dEdxWiresPID` and, on MC, also `dEdxWiresQDEDXMPID`, `dEdxWiresQDEDXMMCLink`, `trackMCLink` and the `MCParticles` parents (see the docstring):
+  ```
+  cd src
+  fccanalysis run Dstar_example.py -i <data.root> -o dstar_data.root -j 16 -- --doData
+  fccanalysis run Dstar_example.py -i <mc.root> -o dstar_mc.root -j 16
+  ```
+- [`Dstar_kaon_list.py`](Dstar_kaon_list.py) (plain python with uproot) keeps the right-sign candidates that pass the D* selection and the D⁰ mass and Δm windows, and writes `dstar_kaons_data.root` and `dstar_kaons_mc.root` (tree `kaons`) in the `--out` directory: one row per kaon track, listed once also when it belongs to several candidates, with its momentum, polar angle, wire dE/dx and pulls under the kaon and pion hypotheses and, on MC, its truth (`truePdg`, `trueMotherPdg`, `from_true_Dstar`).
+  ```
+  python3 Dstar_kaon_list.py --data 'dstar_data*.root' --mc 'dstar_mc*.root' --out dstar_lists -j 8
+  ```
+  −999 means not available: 12–13 % of the tracks have no wire dE/dx (1994 sample); exclude those rows for dE/dx studies. The list is not pure: it contains combinatorial background, mostly pions at low momentum. On MC the kaon purity is the fraction of rows with |`truePdg`| = 321. The cut values are provisional named constants at the top of the script.
+
+Only the TPC wires are written; the pads can be added as in `Kspipi_example.py`. stage1's `dstar_trk*_dEdx_*` branches read a dummy-hypothesis collection and differ from the legs' dE/dx branches (as for the Kₛ example). The docstrings list every branch and column.
+
 ### Index map and per-leg labels
 
 Internally, `sec2origIdx` maps the secondary track collection back to the original `Tracks` index space, which is the frame the `v0n_trk{1,2}_origIdx` branches use; the matching is truth-free, so it runs on data too. The map itself is not an output branch. Every candidate leg additionally carries `<leg>_isChargedHad`, a tri-state particle-flow label: 1 = the leg's linked reconstructed particle is a PF charged hadron, 0 = it is an electron, muon or another type, −1 = the track has no linked reconstructed particle of type 0 to 5 (mostly very soft tracks, below the PF momentum reach). The label uses the same particle-flow type codes as `pfcand_isChargedHad`. On V0 daughters a 0 mostly (about 95 %) means `ParticleID.type` 3, a track the ALEPH energy-flow reconstruction itself attributed to a V0, not an electron or a muon: requiring `isChargedHad == 1` drops about a quarter of the tight-Kₛ legs.
